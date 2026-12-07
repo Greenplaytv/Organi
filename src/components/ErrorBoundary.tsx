@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { firebaseConfig } from '../firebase';
+import { firebaseConfig, signOutFirebase } from '../firebase';
 
 interface Props {
   children: ReactNode;
@@ -34,13 +34,23 @@ export class ErrorBoundary extends Component<Props, State> {
       hasError: true,
       errorMessage: parsedError,
       isQuotaError: lower.includes('quota exceeded'),
-      isPermissionError: lower.includes('missing or insufficient permissions') || lower.includes('permission-denied'),
+      isPermissionError:
+        lower.includes('missing or insufficient permissions') ||
+        lower.includes('permission-denied'),
     };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('ErrorBoundary caught error:', error, errorInfo);
   }
+
+  private handleSwitchGoogleAccount = async (): Promise<void> => {
+    try {
+      await signOutFirebase();
+    } finally {
+      window.location.reload();
+    }
+  };
 
   public render(): ReactNode {
     if (this.state.hasError) {
@@ -73,10 +83,19 @@ export class ErrorBoundary extends Component<Props, State> {
                 Abrir painel do Firestore
               </a>
             )}
+            {this.state.isPermissionError && (
+              <button
+                type="button"
+                onClick={this.handleSwitchGoogleAccount}
+                className="w-full h-11 px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors cursor-pointer"
+              >
+                Trocar conta Google
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="w-full h-11 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+              className="w-full h-11 px-4 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Recarregar aplicativo
             </button>
