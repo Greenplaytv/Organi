@@ -1,0 +1,215 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'jiurlansantos@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeImageUrl(url) {
+      return url is string && url.size() <= 150000 && (
+        url == '' ||
+        url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.jpg$') ||
+        url.matches('^https://[^\\s]+$') ||
+        url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    // Validation Blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'prizeName', 'prizeDescription', 'prizeImageUrl', 'ticketPrice',
+          'drawDate', 'totalNumbers', 'pixKey', 'pixHolderName',
+          'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'prizeName', 'prizeDescription', 'prizeImageUrl', 'ticketPrice',
+          'drawDate', 'totalNumbers', 'pixKey', 'pixHolderName',
+          'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.prizeName is string && data.prizeName.size() >= 2 && data.prizeName.size() <= 120 &&
+        data.prizeDescription is string && data.prizeDescription.size() <= 1000 &&
+        isSafeImageUrl(data.prizeImageUrl) &&
+        (data.ticketPrice is int || data.ticketPrice is float) && data.ticketPrice > 0 && data.ticketPrice <= 100000 &&
+        data.drawDate is string && data.drawDate.size() <= 20 &&
+        data.totalNumbers is int && data.totalNumbers >= 10 && data.totalNumbers <= 1000 &&
+        data.pixKey is string && data.pixKey.size() <= 140 &&
+        data.pixHolderName is string && data.pixHolderName.size() <= 120 &&
+        data.status in ['active', 'archived'] &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'numberLabel', 'numberOrder', 'participantName',
+          'status', 'amount', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'numberLabel', 'numberOrder', 'participantName',
+          'status', 'amount', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.numberLabel is string && data.numberLabel.size() >= 2 && data.numberLabel.size() <= 6 &&
+        data.numberLabel.matches('^[0-9]+$') &&
+        data.numberOrder is int && data.numberOrder >= 1 && data.numberOrder <= 1000 &&
+        data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 120 &&
+        data.status in ['pending', 'paid'] &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 100000 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.keys().hasAll([
+          'action', 'description', 'participantName', 'numbersSummary',
+          'numbersCount', 'amount', 'adminUser', 'ownerId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'action', 'description', 'participantName', 'numbersSummary',
+          'numbersCount', 'amount', 'adminUser', 'ownerId', 'createdAt'
+        ]) &&
+        data.action in [
+          'reserve', 'pay', 'pending', 'rename', 'release',
+          'batch_pay', 'campaign_create', 'campaign_update', 'campaign_end'
+        ] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.participantName is string && data.participantName.size() <= 120 &&
+        data.numbersSummary is string && data.numbersSummary.size() <= 600 &&
+        data.numbersCount is int && data.numbersCount >= 0 && data.numbersCount <= 1000 &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 10000000 &&
+        data.adminUser is string && data.adminUser.size() >= 1 && data.adminUser.size() <= 60 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp;
+    }
+
+    // Connection check doc (read-only for signed-in verified admin)
+    match /test/connection {
+      allow get: if isAdmin();
+    }
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin() && existing().uid == request.auth.uid;
+      allow create: if isValidId(adminId) &&
+        isAdmin() &&
+        isValidAdmin(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Campaigns
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isAdmin() && existing().ownerId == request.auth.uid;
+      allow list: if isAdmin() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(campaignId) &&
+        isAdmin() &&
+        isValidCampaign(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(campaignId) &&
+        isAdmin() &&
+        isValidCampaign(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'prizeName', 'prizeDescription', 'prizeImageUrl', 'ticketPrice',
+            'drawDate', 'totalNumbers', 'pixKey', 'pixHolderName', 'updatedAt'
+          ])) ||
+          (existing().status == 'active' && incoming().status == 'archived' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if false;
+
+      // Tickets subcollection
+      match /tickets/{ticketId} {
+        allow get: if isValidId(campaignId) && isValidId(ticketId) &&
+          isAdmin() &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+        allow list: if isAdmin() && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(campaignId) && isValidId(ticketId) &&
+          isAdmin() &&
+          isValidTicket(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().numberLabel == ticketId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/campaigns/$(campaignId)) &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.status == 'active';
+        allow update: if isValidId(campaignId) && isValidId(ticketId) &&
+          isAdmin() &&
+          isValidTicket(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().numberLabel == existing().numberLabel &&
+          incoming().numberOrder == existing().numberOrder &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.status == 'active' && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantName', 'status', 'amount', 'updatedAt'])
+          );
+        allow delete: if isValidId(campaignId) && isValidId(ticketId) &&
+          isAdmin() &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.status == 'active';
+      }
+
+      // History subcollection (append-only)
+      match /history/{entryId} {
+        allow get: if isValidId(campaignId) && isValidId(entryId) &&
+          isAdmin() &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+        allow list: if isAdmin() && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(campaignId) && isValidId(entryId) &&
+          isAdmin() &&
+          isValidHistoryEntry(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/campaigns/$(campaignId)) &&
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

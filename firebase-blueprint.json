@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Administrador autorizado do sistema RIFA FÁCIL.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Campanha de rifa com prêmio, preço por número, dados Pix e quantidade total de bilhetes.",
+      "type": "object",
+      "properties": {
+        "prizeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "prizeDescription": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "prizeImageUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "ticketPrice": {
+          "type": "number"
+        },
+        "drawDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "totalNumbers": {
+          "type": "integer"
+        },
+        "pixKey": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "pixHolderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "prizeName",
+        "prizeDescription",
+        "prizeImageUrl",
+        "ticketPrice",
+        "drawDate",
+        "totalNumbers",
+        "pixKey",
+        "pixHolderName",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Número reservado ou pago da cartela da rifa.",
+      "type": "object",
+      "properties": {
+        "numberLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6,
+          "pattern": "^[0-9]+$"
+        },
+        "numberOrder": {
+          "type": "integer"
+        },
+        "participantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "numberLabel",
+        "numberOrder",
+        "participantName",
+        "status",
+        "amount",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Registro cronológico de reservas, pagamentos, edições e encerramento.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "reserve",
+            "pay",
+            "pending",
+            "rename",
+            "release",
+            "batch_pay",
+            "campaign_create",
+            "campaign_update",
+            "campaign_end"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "participantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "numbersSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "numbersCount": {
+          "type": "integer"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "adminUser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "action",
+        "description",
+        "participantName",
+        "numbersSummary",
+        "numbersCount",
+        "amount",
+        "adminUser",
+        "ownerId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Registro de administradores autorizados."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Campanhas de rifa criadas pelo administrador."
+    },
+    "/campaigns/{campaignId}/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Números reservados ou pagos de uma campanha."
+    },
+    "/campaigns/{campaignId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Histórico imutável de alterações e pagamentos da campanha."
+    }
+  }
+}

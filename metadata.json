@@ -1,0 +1,6 @@
+{
+  "name": "RIFA FÁCIL",
+  "description": "Sistema administrativo exclusivo para gestão completa de rifas, cartela de números, pagamentos via Pix e relatórios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

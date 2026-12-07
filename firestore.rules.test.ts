@@ -1,0 +1,95 @@
+/**
+ * Security Rule Verification Scenarios (Dirty Dozen)
+ * Run conceptually or with @firebase/rules-unit-testing against firestore.rules.
+ */
+export const dirtyDozenPayloads = [
+  {
+    name: '1. Unauthenticated read on /campaigns',
+    auth: null,
+    operation: 'get',
+    path: '/campaigns/camp1',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unverified email attempting admin write',
+    auth: { uid: 'u1', email: 'jiurlansantos@gmail.com', email_verified: false },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Non-admin user creating /admins/{uid}',
+    auth: { uid: 'attacker', email: 'attacker@example.com', email_verified: true },
+    operation: 'create',
+    path: '/admins/attacker',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Shadow field injection on campaign',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    payload: { prizeName: 'Moto', isVerified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Identity spoofing on ownerId',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    payload: { ownerId: 'someone-else' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Client-forged timestamp',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Oversized ID poisoning',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: `/campaigns/camp1/tickets/${'a'.repeat(200)}`,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Value poisoning (negative ticketPrice)',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    payload: { ticketPrice: -10, totalNumbers: 999999 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. XSS URL injection in prizeImageUrl',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/camp1',
+    payload: { prizeImageUrl: 'javascript:alert(1)' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Orphaned subcollection ticket write',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'create',
+    path: '/campaigns/nonexistent/tickets/01',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. History tampering (update/delete)',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'update',
+    path: '/campaigns/camp1/history/h1',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Unscoped list query without ownerId filter',
+    auth: { uid: 'admin1', email: 'jiurlansantos@gmail.com', email_verified: true },
+    operation: 'list',
+    path: '/campaigns',
+    expected: 'PERMISSION_DENIED',
+  },
+];
