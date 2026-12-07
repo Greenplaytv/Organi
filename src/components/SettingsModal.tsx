@@ -52,16 +52,23 @@ export function SettingsModal({
           confirmPassword,
         }),
       });
-      const data = (await res.json()) as {
+      interface ChangePasswordResponse {
         ok?: boolean;
         token?: string;
         expiresAt?: number;
         username?: string;
         error?: string;
-      };
+      }
+      const text = await res.text();
+      let data: ChangePasswordResponse | null = null;
+      try {
+        data = text ? (JSON.parse(text) as ChangePasswordResponse) : null;
+      } catch {
+        data = null;
+      }
 
-      if (!res.ok || !data.token || !data.expiresAt || !data.username) {
-        setError(data.error || 'Não foi possível alterar a senha.');
+      if (!res.ok || !data?.token || !data.expiresAt || !data.username) {
+        setError(data?.error || 'Não foi possível alterar a senha.');
         return;
       }
 

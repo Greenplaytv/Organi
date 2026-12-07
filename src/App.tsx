@@ -18,7 +18,7 @@ import { NumberActionSheet } from './components/NumberActionSheet';
 import { ParticipantsView } from './components/ParticipantsView';
 import { PrintableCartela } from './components/PrintableCartela';
 import { SettingsModal } from './components/SettingsModal';
-import { auth, signOutFirebase } from './firebase';
+import { auth, resolveFirebaseRedirectResult, signOutFirebase } from './firebase';
 import {
   archiveAndStartNewCampaign,
   createCampaign,
@@ -72,6 +72,7 @@ function RifaFacilApp() {
   }
 
   useEffect(() => {
+    void resolveFirebaseRedirectResult();
     const unsub = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setFirebaseAuthReady(true);
